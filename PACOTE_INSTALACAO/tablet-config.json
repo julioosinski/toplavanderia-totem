@@ -1,0 +1,80 @@
+{
+  "tablet_config": {
+    "device_name": "Totem Lavanderia",
+    "location": "INSERIR_LOCALIZACAO",
+    "installation_date": "",
+    "responsible": "",
+    "version": "1.0.0",
+    "platform": "Android"
+  },
+  "network_settings": {
+    "wifi_ssid": "NOME_DA_REDE_WIFI",
+    "wifi_password": "SENHA_WIFI",
+    "use_static_ip": true,
+    "static_ip": "192.168.1.50",
+    "gateway": "192.168.1.1",
+    "subnet_mask": "255.255.255.0",
+    "dns_primary": "8.8.8.8",
+    "dns_secondary": "8.8.4.4"
+  },
+  "paygo_settings": {
+    "terminal_ip": "192.168.1.100",
+    "terminal_port": 2500,
+    "connection_timeout": 30000,
+    "retry_attempts": 3,
+    "enable_debug": false,
+    "test_amount": 0.01
+  },
+  "kiosk_settings": {
+    "enable_kiosk_mode": true,
+    "hide_navigation_bar": true,
+    "disable_back_button": true,
+    "disable_home_button": true,
+    "disable_recent_button": true,
+    "keep_screen_on": true,
+    "screen_timeout": 0,
+    "auto_start_app": true,
+    "prevent_app_exit": true
+  },
+  "admin_settings": {
+    "admin_pin": "1234",
+    "session_timeout": 300000,
+    "enable_remote_access": false,
+    "enable_debug_mode": false,
+    "log_level": "info"
+  },
+  "display_settings": {
+    "brightness": 100,
+    "orientation": "landscape",
+    "auto_rotate": false,
+    "screen_saver": false,
+    "night_mode": false
+  },
+  "security_settings": {
+    "enable_device_admin": true,
+    "disable_install_apps": true,
+    "disable_uninstall_apps": true,
+    "disable_settings_access": true,
+    "enable_screen_lock": false,
+    "lock_timeout": 0
+  },
+  "maintenance_settings": {
+    "auto_restart_hours": 24,
+    "clear_cache_days": 7,
+    "backup_config_days": 1,
+    "check_updates": true,
+    "log_retention_days": 30
+  },
+  "contact_info": {
+    "technical_support": "SEU_CONTATO_SUPORTE",
+    "paygo_support": "CONTATO_PAYGO",
+    "emergency_contact": "TELEFONE_EMERGENCIA",
+    "installation_company": "EMPRESA_INSTALACAO"
+  },
+  "notes": {
+    "installation_notes": "Notas sobre a instalação",
+    "special_configurations": "Configurações especiais",
+    "known_issues": "Problemas conhecidos",
+    "maintenance_schedule": "Cronograma de manutenção"
+  }
+} 

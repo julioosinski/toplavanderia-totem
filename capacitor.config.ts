@@ -1,11 +1,10 @@
 import { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'app.lovable.1d41a6b983a647d299a8147b204a13ef',
+  appId: 'com.toplavanderia.app',
   appName: 'toplavanderia',
   webDir: 'dist',
   server: {
-    url: 'https://1d41a6b9-83a6-47d2-99a8-147b204a13ef.lovableproject.com?forceHideBadge=true',
     cleartext: true
   },
   plugins: {
