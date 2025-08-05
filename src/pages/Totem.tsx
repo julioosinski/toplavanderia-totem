@@ -33,7 +33,16 @@ const Totem = () => {
   const [paymentStep, setPaymentStep] = useState<"select" | "payment" | "processing" | "success" | "error" | "pix_qr">("select");
   const [currentTime, setCurrentTime] = useState(new Date());
   const [tefConfig, setTefConfig] = useState(TEF_CONFIG);
-  const [paygoConfig, setPaygoConfig] = useState<PayGOConfig>({ ...DEFAULT_PAYGO_CONFIG, cnpjCpf: '12.345.678/0001-00' });
+  const [paygoConfig, setPaygoConfig] = useState<PayGOConfig>({ 
+    merchantId: 'SEU_MERCHANT_ID',
+    terminalId: 'SEU_TERMINAL_ID',
+    environment: 'development',
+    host: '192.168.1.100',
+    port: 4096,
+    timeout: 30000,
+    automationKey: 'PAYGO_AUTOMATION_KEY'
+  });
+
   const [paymentSystem, setPaymentSystem] = useState<'TEF' | 'PAYGO' | 'PIX'>('PAYGO');
   const [showConfig, setShowConfig] = useState(false);
   const [transactionData, setTransactionData] = useState<any>(null);
@@ -73,15 +82,19 @@ const Totem = () => {
     processTEFPayment,
     cancelTransaction: cancelTEFTransaction,
     testConnection: testTEFConnection
-  } = useTEFIntegration(tefConfig);
+  } = useTEFIntegration({
+    host: tefConfig.host,
+    port: tefConfig.port,
+    timeout: tefConfig.timeout,
+    retryAttempts: tefConfig.retryAttempts,
+    retryDelay: tefConfig.retryDelay
+  });
 
   const {
     status: paygoStatus,
     isProcessing: paygoProcessing,
-    processPayGOPayment,
-    processPixPayment,
-    checkPixPaymentStatus,
-    cancelTransaction: cancelPayGOTransaction,
+    processPayment: processPayGOPayment,
+    openPayGOSettings,
     testConnection: testPayGOConnection
   } = usePayGOIntegration(paygoConfig);
 
@@ -234,17 +247,10 @@ const Totem = () => {
     setPaymentSystem('PAYGO');
     
     try {
-      // Preparar dados da transação PayGO
-      const transactionData = {
-        amount: machine.price, // PayGO usa valor em reais
-        paymentType: 'CREDIT' as const,
-        orderId: generateReceiptNumber()
-      };
-
-      console.log("Iniciando transação PayGO:", transactionData);
+      console.log("Iniciando transação PayGO:", machine.price, machine.title);
 
       // Usar o hook do PayGO para processar pagamento
-      const result = await processPayGOPayment(transactionData);
+      const result = await processPayGOPayment(machine.price, machine.title);
 
       if (result && result.success) {
         // Transação aprovada
@@ -255,7 +261,7 @@ const Totem = () => {
         await activateMachine('PAYGO');
         toast({
           title: "Pagamento Aprovado!",
-          description: `Transação realizada com sucesso. NSU: ${result.nsu || 'N/A'}`,
+          description: `Transação realizada com sucesso. NSU: ${result.transactionId || 'N/A'}`,
           variant: "default"
         });
       } else {
@@ -263,7 +269,7 @@ const Totem = () => {
         setPaymentStep("error");
         toast({
           title: "Pagamento Negado",
-          description: result?.resultMessage || "Transação não foi aprovada",
+          description: result?.error || "Transação não foi aprovada",
           variant: "destructive"
         });
       }
@@ -466,11 +472,11 @@ const Totem = () => {
             <Progress value={50} className="w-full" />
             <div className="flex space-x-2">
               <Button 
-                onClick={paymentSystem === 'TEF' ? cancelTEFTransaction : cancelPayGOTransaction} 
+                onClick={paymentSystem === 'TEF' ? cancelTEFTransaction : () => {}} 
                 variant="outline" 
                 className="flex-1"
               >
-                Cancelar {paymentSystem}
+                Cancelar
               </Button>
               <Button onClick={resetTotem} variant="destructive" className="flex-1">
                 Cancelar Tudo

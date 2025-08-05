@@ -38,4 +38,27 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    
+    <!-- USB Permissions for Pinpad -->
+    <uses-permission android:name="android.permission.USB_PERMISSION" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="true" />
+    
+    <!-- Additional USB Permissions -->
+    <uses-permission android:name="android.permission.ACCESS_USB" />
+    <uses-permission android:name="android.permission.USB_DEVICE_ATTACHED" />
+    <uses-permission android:name="android.permission.USB_DEVICE_DETACHED" />
+    
+    <!-- Serial Communication Permissions -->
+    <uses-permission android:name="android.permission.SERIAL_PORT" />
+    
+    <!-- Hardware Communication Permissions -->
+    <uses-permission android:name="android.permission.HARDWARE_TEST" />
+    
 </manifest>

@@ -20,7 +20,9 @@ import {
   Power,
   Wrench,
   LogOut,
-  Trash2
+  Trash2,
+  Wifi,
+  TestTube
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { MachineDialog } from "@/components/admin/MachineDialog";
@@ -31,7 +33,11 @@ import ESP32MonitorTab from "@/components/admin/ESP32MonitorTab";
 import ESP32FailoverManager from "@/components/admin/ESP32FailoverManager";
 import CreditReleaseWidget from "@/components/admin/CreditReleaseWidget";
 import { EnhancedPayGOAdmin } from "@/components/admin/EnhancedPayGOAdmin";
+import { USBDetectionWidget } from "@/components/admin/USBDetectionWidget";
+import { StonePinpadWidget } from "@/components/admin/StonePinpadWidget";
 import { DEFAULT_PAYGO_CONFIG } from "@/lib/paygoUtils";
+import { paygoConfigStorage } from "@/lib/configStorage";
+import { usePayGOIntegration } from "@/hooks/usePayGOIntegration";
 
 interface Machine {
   id: string;
@@ -65,8 +71,10 @@ const Admin = () => {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [paygoConfig, setPaygoConfig] = useState(DEFAULT_PAYGO_CONFIG);
   const [showPaygoAdmin, setShowPaygoAdmin] = useState(false);
+  const [testingConnection, setTestingConnection] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const payGO = usePayGOIntegration();
 
   useEffect(() => {
     checkAuth();
@@ -125,6 +133,14 @@ const Admin = () => {
 
   const loadPaygoConfig = async () => {
     try {
+      // Tentar carregar do novo sistema de storage
+      const savedConfig = await paygoConfigStorage.loadPayGOConfig();
+      if (savedConfig) {
+        setPaygoConfig(savedConfig);
+        return;
+      }
+
+      // Fallback para o método antigo
       const { data, error } = await supabase
         .from('system_settings')
         .select('paygo_host, paygo_port, paygo_automation_key, paygo_cnpj_cpf, paygo_timeout, paygo_retry_attempts, paygo_retry_delay, paygo_enabled')
@@ -136,7 +152,8 @@ const Admin = () => {
       }
 
       if (data) {
-        setPaygoConfig({
+        const config = {
+          ...DEFAULT_PAYGO_CONFIG,
           host: data.paygo_host || DEFAULT_PAYGO_CONFIG.host,
           port: data.paygo_port || DEFAULT_PAYGO_CONFIG.port,
           automationKey: data.paygo_automation_key || DEFAULT_PAYGO_CONFIG.automationKey,
@@ -144,7 +161,8 @@ const Admin = () => {
           timeout: data.paygo_timeout || DEFAULT_PAYGO_CONFIG.timeout,
           retryAttempts: data.paygo_retry_attempts || DEFAULT_PAYGO_CONFIG.retryAttempts,
           retryDelay: data.paygo_retry_delay || DEFAULT_PAYGO_CONFIG.retryDelay,
-        });
+        };
+        setPaygoConfig(config);
       }
     } catch (error) {
       console.error('Error loading PayGO config:', error);
@@ -153,40 +171,49 @@ const Admin = () => {
 
   const savePaygoConfig = async (newConfig: typeof paygoConfig) => {
     try {
-      // Check if a row exists
-      const { data: existing } = await supabase
-        .from('system_settings')
-        .select('id')
-        .limit(1)
-        .single();
+      // Salvar usando o novo sistema de storage
+      await paygoConfigStorage.savePayGOConfig(newConfig);
 
-      const paygoData = {
-        paygo_host: newConfig.host,
-        paygo_port: newConfig.port,
-        paygo_automation_key: newConfig.automationKey,
-        paygo_cnpj_cpf: newConfig.cnpjCpf,
-        paygo_timeout: newConfig.timeout,
-        paygo_retry_attempts: newConfig.retryAttempts,
-        paygo_retry_delay: newConfig.retryDelay,
-        paygo_enabled: true,
-        updated_at: new Date().toISOString(),
-      };
+      // Também salvar no Supabase como backup
+      try {
+        const { data: existing } = await supabase
+          .from('system_settings')
+          .select('id')
+          .limit(1)
+          .single();
 
-      let error;
-      if (existing) {
-        // Update existing row
-        ({ error } = await supabase
-          .from('system_settings')
-          .update(paygoData)
-          .eq('id', existing.id));
-      } else {
-        // Insert new row
-        ({ error } = await supabase
-          .from('system_settings')
-          .insert(paygoData));
+        const paygoData = {
+          paygo_host: newConfig.host,
+          paygo_port: newConfig.port,
+          paygo_automation_key: newConfig.automationKey,
+          paygo_cnpj_cpf: newConfig.cnpjCpf,
+          paygo_timeout: newConfig.timeout,
+          paygo_retry_attempts: newConfig.retryAttempts,
+          paygo_retry_delay: newConfig.retryDelay,
+          paygo_enabled: true,
+          updated_at: new Date().toISOString(),
+        };
+
+        let error;
+        if (existing) {
+          // Update existing row
+          ({ error } = await supabase
+            .from('system_settings')
+            .update(paygoData)
+            .eq('id', existing.id));
+        } else {
+          // Insert new row
+          ({ error } = await supabase
+            .from('system_settings')
+            .insert(paygoData));
+        }
+
+        if (error) {
+          console.warn('Falha ao salvar no Supabase, mas configuração foi salva localmente:', error);
+        }
+      } catch (supabaseError) {
+        console.warn('Erro ao salvar no Supabase, mas configuração foi salva localmente:', supabaseError);
       }
-
-      if (error) throw error;
 
       setPaygoConfig(newConfig);
       
@@ -201,6 +228,34 @@ const Admin = () => {
         description: "Falha ao salvar configurações PayGO",
         variant: "destructive"
       });
+    }
+  };
+
+  const testPayGOConnection = async () => {
+    try {
+      setTestingConnection(true);
+      const result = await payGO.checkPayGOStatus();
+      
+      if (result.online) {
+        toast({
+          title: "Conexão OK",
+          description: "PayGO está respondendo corretamente",
+        });
+      } else {
+        toast({
+          title: "PayGO Offline",
+          description: "PayGO não está respondendo",
+          variant: "destructive"
+        });
+      }
+    } catch (error: any) {
+      toast({
+        title: "Erro de Conexão",
+        description: error.message || "Verifique as configurações do PayGO",
+        variant: "destructive"
+      });
+    } finally {
+      setTestingConnection(false);
     }
   };
 
@@ -606,15 +661,40 @@ const Admin = () => {
                       Gerencie as configurações do sistema de pagamento PayGO
                     </CardDescription>
                   </CardHeader>
-                  <CardContent>
+                  <CardContent className="space-y-4">
                     <Button 
                       onClick={() => setShowPaygoAdmin(true)}
                       className="w-full"
                     >
                       Acessar Painel PayGO
                     </Button>
+                    
+                    <div className="flex gap-2">
+                      <Button 
+                        onClick={testPayGOConnection}
+                        disabled={testingConnection}
+                        variant="outline"
+                        className="flex-1"
+                      >
+                        {testingConnection ? (
+                          <>
+                            <TestTube className="h-4 w-4 mr-2 animate-spin" />
+                            Testando...
+                          </>
+                        ) : (
+                          <>
+                            <Wifi className="h-4 w-4 mr-2" />
+                            Testar Conexão
+                          </>
+                        )}
+                      </Button>
+                    </div>
                   </CardContent>
                 </Card>
+                
+                {/* USB Detection Widget */}
+                <USBDetectionWidget />
+                <StonePinpadWidget />
               </div>
             )}
           </TabsContent>

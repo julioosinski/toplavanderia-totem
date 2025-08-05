@@ -65,6 +65,12 @@ export const PayGOMonitorWidget: React.FC<PayGOMonitorWidgetProps> = ({
     }).format(date);
   };
 
+  // Verificar se status existe antes de acessar suas propriedades
+  const isOnline = status?.online ?? false;
+  const isInitialized = status?.initialized ?? false;
+  const version = status?.version ?? 'N/A';
+  const lastCheck = status?.lastCheck ?? new Date();
+
   return (
     <div className="space-y-6">
       {/* PayGO Status Overview */}
@@ -99,29 +105,29 @@ export const PayGOMonitorWidget: React.FC<PayGOMonitorWidgetProps> = ({
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <div className="space-y-1">
               <p className="text-sm font-medium text-muted-foreground">Host</p>
-              <p className="text-sm font-mono">{config.host}</p>
+              <p className="text-sm font-mono">{config.host || 'N/A'}</p>
             </div>
             <div className="space-y-1">
               <p className="text-sm font-medium text-muted-foreground">Porta</p>
-              <p className="text-sm font-mono">{config.port}</p>
+              <p className="text-sm font-mono">{config.port || 'N/A'}</p>
             </div>
             <div className="space-y-1">
               <p className="text-sm font-medium text-muted-foreground">Status</p>
               <div className="flex items-center gap-2">
-                {status.online ? (
+                {isOnline ? (
                   <Wifi className="h-4 w-4 text-green-600" />
                 ) : (
                   <WifiOff className="h-4 w-4 text-red-600" />
                 )}
-                <Badge variant="outline" className={getStatusColor(status.online)}>
-                  {getStatusText(status.online)}
+                <Badge variant="outline" className={getStatusColor(isOnline)}>
+                  {getStatusText(isOnline)}
                 </Badge>
               </div>
             </div>
             <div className="space-y-1">
               <p className="text-sm font-medium text-muted-foreground">Inicializado</p>
-              <Badge variant={status.initialized ? "default" : "secondary"}>
-                {status.initialized ? 'Sim' : 'Não'}
+              <Badge variant={isInitialized ? "default" : "secondary"}>
+                {isInitialized ? 'Sim' : 'Não'}
               </Badge>
             </div>
           </div>
@@ -144,7 +150,7 @@ export const PayGOMonitorWidget: React.FC<PayGOMonitorWidgetProps> = ({
             </div>
             <div className="space-y-1">
               <p className="text-sm font-medium text-muted-foreground">Falhas Consecutivas</p>
-              <p className="text-sm">{status.consecutiveFailures}</p>
+              <p className="text-sm">{metrics.consecutiveFailures}</p>
             </div>
           </div>
 
@@ -152,20 +158,20 @@ export const PayGOMonitorWidget: React.FC<PayGOMonitorWidgetProps> = ({
           <div className="grid grid-cols-2 gap-4 pt-4 border-t">
             <div className="space-y-1">
               <p className="text-sm font-medium text-muted-foreground">Versão</p>
-              <p className="text-sm">{status.version || 'N/A'}</p>
+              <p className="text-sm">{version}</p>
             </div>
             <div className="space-y-1">
               <p className="text-sm font-medium text-muted-foreground">Última Verificação</p>
-              <p className="text-sm">{formatTimestamp(status.lastCheck)}</p>
+              <p className="text-sm">{formatTimestamp(lastCheck)}</p>
             </div>
           </div>
 
           {/* Warnings */}
-          {status.consecutiveFailures > 0 && (
+          {metrics.consecutiveFailures > 0 && (
             <Alert>
               <AlertTriangle className="h-4 w-4" />
               <AlertDescription>
-                Sistema PayGO instável. {status.consecutiveFailures} falha(s) consecutiva(s).
+                Sistema PayGO instável. {metrics.consecutiveFailures} falha(s) consecutiva(s).
               </AlertDescription>
             </Alert>
           )}
@@ -197,25 +203,25 @@ export const PayGOMonitorWidget: React.FC<PayGOMonitorWidgetProps> = ({
             </p>
           ) : (
             <div className="space-y-2">
-              {transactionLogs.slice(0, 10).map((log) => (
+              {transactionLogs.map((log) => (
                 <div key={log.id} className="flex items-center justify-between p-3 border rounded-lg">
-                  <div className="flex items-center gap-3">
-                    <Badge 
-                      variant={log.status === 'approved' ? 'default' : 'destructive'}
-                    >
-                      {log.status === 'approved' ? 'Aprovada' : 
-                       log.status === 'denied' ? 'Negada' : 
-                       log.status === 'cancelled' ? 'Cancelada' : 'Erro'}
-                    </Badge>
-                    <span className="font-medium">{formatPayGOAmount(log.amount)}</span>
-                    {log.nsu && (
-                      <span className="text-sm text-muted-foreground">NSU: {log.nsu}</span>
-                    )}
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm">{formatTimestamp(log.timestamp)}</p>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <Badge variant={log.status === 'approved' ? 'default' : 'destructive'}>
+                        {log.status === 'approved' ? 'Aprovado' : 
+                         log.status === 'denied' ? 'Negado' : 
+                         log.status === 'cancelled' ? 'Cancelado' : 'Erro'}
+                      </Badge>
+                      <span className="text-sm font-medium">
+                        {formatPayGOAmount(log.amount)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {formatTimestamp(log.timestamp)}
+                      {log.nsu && ` • NSU: ${log.nsu}`}
+                    </p>
                     {log.errorMessage && (
-                      <p className="text-xs text-red-600">{log.errorMessage}</p>
+                      <p className="text-xs text-red-600 mt-1">{log.errorMessage}</p>
                     )}
                   </div>
                 </div>
