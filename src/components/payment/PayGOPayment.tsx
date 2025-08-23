@@ -1,190 +1,394 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { usePayGOIntegration } from '../../hooks/usePayGOIntegration';
-import { Button } from '../ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
-import { Badge } from '../ui/badge';
-import { Alert, AlertDescription } from '../ui/alert';
-import { Loader2, CreditCard, Settings, CheckCircle, XCircle } from 'lucide-react';
 
 interface PayGOPaymentProps {
   amount: number;
-  onSuccess: (transactionId: string) => void;
-  onError: (error: string) => void;
+  onSuccess?: (transactionId: string) => void;
+  onError?: (error: string) => void;
   onCancel?: () => void;
+  showDiagnostics?: boolean;
 }
 
 export const PayGOPayment: React.FC<PayGOPaymentProps> = ({
   amount,
   onSuccess,
   onError,
-  onCancel
+  onCancel,
+  showDiagnostics = false
 }) => {
-  const [status, setStatus] = useState<string>('');
-  const [showSettings, setShowSettings] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [diagnosticMode, setDiagnosticMode] = useState(showDiagnostics);
+  const [logs, setLogs] = useState<string[]>([]);
 
-  const payGOConfig = {
-    merchantId: 'SEU_MERCHANT_ID',
-    terminalId: 'SEU_TERMINAL_ID',
-    environment: 'development' as const
-  };
-
-  const { 
-    isInitialized, 
-    isProcessing, 
-    status: payGOStatus, 
+  const {
+    status,
+    loading,
+    error,
+    initializePayGO,
     processPayment,
-    openPayGOSettings 
-  } = usePayGOIntegration(payGOConfig);
+    checkPayGOStatus,
+    checkUSBDevices,
+    requestUSBPermission
+  } = usePayGOIntegration();
 
-  const handlePayment = async () => {
+  // Adicionar logs
+  const addLog = (message: string) => {
+    const timestamp = new Date().toLocaleTimeString();
+    setLogs(prev => [...prev, `[${timestamp}] ${message}`]);
+  };
+
+  // Inicializar PayGO
+  const handleInitialize = async () => {
     try {
-      setStatus('Processando pagamento...');
-      
-      const result = await processPayment(amount, 'Lavanderia - Pagamento');
-      
-      if (result.success) {
-        setStatus('Pagamento aprovado!');
-        onSuccess(result.transactionId!);
-      } else {
-        setStatus('Erro no pagamento');
-        onError(result.error || 'Erro desconhecido');
-      }
-    } catch (error) {
-      setStatus('Erro no pagamento');
-      onError(error.message);
+      addLog('Inicializando PayGO...');
+      await initializePayGO();
+      addLog('PayGO inicializado com sucesso');
+    } catch (err: any) {
+      addLog(`Erro ao inicializar: ${err.message}`);
+      onError?.(err.message);
     }
   };
 
-  const handleOpenSettings = async () => {
-    const success = await openPayGOSettings();
-    if (!success) {
-      setStatus('Erro ao abrir configurações PayGO');
+  // Verificar status
+  const handleCheckStatus = async () => {
+    try {
+      addLog('Verificando status PayGO...');
+      await checkPayGOStatus();
+      addLog('Status verificado');
+    } catch (err: any) {
+      addLog(`Erro ao verificar status: ${err.message}`);
     }
   };
 
-  if (!isInitialized) {
-    return (
-      <Card className="w-full max-w-md mx-auto">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Loader2 className="h-5 w-5 animate-spin" />
-            Inicializando PayGO...
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">
-            Configurando terminal de pagamento...
-          </p>
-        </CardContent>
-      </Card>
-    );
-  }
+  // Verificar dispositivos USB
+  const handleCheckUSB = async () => {
+    try {
+      addLog('Verificando dispositivos USB...');
+      await checkUSBDevices();
+      addLog('Dispositivos USB verificados');
+    } catch (err: any) {
+      addLog(`Erro ao verificar USB: ${err.message}`);
+    }
+  };
+
+  // Solicitar permissão USB
+  const handleRequestUSBPermission = async () => {
+    try {
+      addLog('Solicitando permissão USB...');
+      await requestUSBPermission();
+      addLog('Permissão USB solicitada');
+    } catch (err: any) {
+      addLog(`Erro ao solicitar permissão: ${err.message}`);
+    }
+  };
+
+  // Processar pagamento
+  const handlePayment = async () => {
+    if (amount <= 0) {
+      const errorMsg = 'Valor inválido para pagamento';
+      addLog(errorMsg);
+      onError?.(errorMsg);
+      return;
+    }
+
+    setIsProcessing(true);
+    addLog(`Processando pagamento de R$ ${amount.toFixed(2)}...`);
+
+    try {
+      const result = await processPayment(amount, `Pagamento Top Lavanderia - R$ ${amount.toFixed(2)}`);
+
+      addLog('Pagamento processado com sucesso');
+      addLog(`Transaction ID: ${result.transactionId}`);
+      onSuccess?.(result.transactionId);
+    } catch (err: any) {
+      const errorMsg = err.message || 'Erro ao processar pagamento';
+      addLog(`Erro no pagamento: ${errorMsg}`);
+      onError?.(errorMsg);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  // Limpar logs
+  const clearLogs = () => {
+    setLogs([]);
+  };
+
+  // Auto-inicializar quando componente montar
+  useEffect(() => {
+    handleInitialize();
+  }, []);
 
   return (
-    <Card className="w-full max-w-md mx-auto">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <CreditCard className="h-5 w-5" />
-          Pagamento PayGO
-        </CardTitle>
-        <CardDescription>
-          Processe pagamentos com cartão de crédito/débito
-        </CardDescription>
-      </CardHeader>
-      
-      <CardContent className="space-y-4">
-        {/* Status do PayGO */}
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium">Status do Terminal:</span>
-          <Badge variant={payGOStatus?.installed ? "default" : "destructive"}>
-            {payGOStatus?.installed ? "Conectado" : "Não Instalado"}
-          </Badge>
+    <div className="paygo-payment-container">
+      <div className="payment-header">
+        <h3>💳 Pagamento PayGO</h3>
+        <div className="status-indicators">
+          <span className={`status ${status.installed ? 'success' : 'error'}`}>
+            {status.installed ? '✅' : '❌'} App
+          </span>
+          <span className={`status ${status.usbConnected ? 'success' : 'error'}`}>
+            {status.usbConnected ? '✅' : '❌'} USB
+          </span>
+          <span className={`status ${status.initialized ? 'success' : 'error'}`}>
+            {status.initialized ? '✅' : '❌'} Inicializado
+          </span>
         </div>
+      </div>
 
-        {payGOStatus?.version && (
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-medium">Versão:</span>
-            <span className="text-sm text-muted-foreground">{payGOStatus.version}</span>
+      <div className="payment-info">
+        <div className="amount-display">
+          <span className="currency">R$</span>
+          <span className="amount">{amount.toFixed(2)}</span>
+        </div>
+        
+        <div className="terminal-info">
+          <p><strong>Terminal:</strong> {status.usbConnected ? 'Conectado' : 'Desconectado'}</p>
+          <p><strong>Versão:</strong> {status.version}</p>
+          <p><strong>Dispositivos USB:</strong> {Object.keys(status.usbDevices).length}</p>
+        </div>
+      </div>
+
+      <div className="payment-actions">
+        <button
+          className="btn btn-primary"
+          onClick={handlePayment}
+          disabled={isProcessing || !status.initialized}
+        >
+          {isProcessing ? '🔄 Processando...' : '💳 Processar Pagamento'}
+        </button>
+
+        <button
+          className="btn btn-secondary"
+          onClick={onCancel}
+          disabled={isProcessing}
+        >
+          ❌ Cancelar
+        </button>
+      </div>
+
+      {diagnosticMode && (
+        <div className="diagnostic-panel">
+          <h4>🔧 Painel de Diagnóstico</h4>
+          
+          <div className="diagnostic-actions">
+            <button className="btn btn-sm" onClick={handleCheckStatus}>
+              🔍 Verificar Status
+            </button>
+            <button className="btn btn-sm" onClick={handleCheckUSB}>
+              🔌 Verificar USB
+            </button>
+            <button className="btn btn-sm" onClick={handleRequestUSBPermission}>
+              🔐 Solicitar Permissão
+            </button>
+            <button className="btn btn-sm" onClick={clearLogs}>
+              🗑️ Limpar Logs
+            </button>
           </div>
-        )}
 
-        {/* Valor do pagamento */}
-        <div className="text-center py-4">
-          <div className="text-2xl font-bold text-primary">
-            R$ {amount.toFixed(2)}
+          <div className="logs-container">
+            <h5>📝 Logs de Sistema:</h5>
+            <div className="logs">
+              {logs.map((log, index) => (
+                <div key={index} className="log-entry">
+                  {log}
+                </div>
+              ))}
+            </div>
           </div>
-          <p className="text-sm text-muted-foreground mt-1">
-            Valor a ser pago
-          </p>
+
+          <div className="status-details">
+            <h5>📋 Detalhes do Status:</h5>
+            <pre>{JSON.stringify(status, null, 2)}</pre>
+          </div>
         </div>
+      )}
 
-        {/* Status da operação */}
-        {status && (
-          <Alert>
-            <AlertDescription className="flex items-center gap-2">
-              {status.includes('aprovado') ? (
-                <CheckCircle className="h-4 w-4 text-green-500" />
-              ) : status.includes('Erro') ? (
-                <XCircle className="h-4 w-4 text-red-500" />
-              ) : (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              )}
-              {status}
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {/* Botões de ação */}
-        <div className="flex gap-2">
-          <Button 
-            onClick={handlePayment}
-            disabled={isProcessing || !payGOStatus?.installed}
-            className="flex-1"
-          >
-            {isProcessing ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Processando...
-              </>
-            ) : (
-              <>
-                <CreditCard className="mr-2 h-4 w-4" />
-                Pagar com PayGO
-              </>
-            )}
-          </Button>
-
-          <Button
-            variant="outline"
-            onClick={handleOpenSettings}
-            disabled={isProcessing}
-          >
-            <Settings className="h-4 w-4" />
-          </Button>
+      {error && (
+        <div className="error-message">
+          <h4>❌ Erro Detectado:</h4>
+          <p>{error}</p>
         </div>
+      )}
 
-        {/* Botão cancelar */}
-        {onCancel && (
-          <Button 
-            variant="ghost" 
-            onClick={onCancel}
-            disabled={isProcessing}
-            className="w-full"
-          >
-            Cancelar
-          </Button>
-        )}
+      <style>{`
+        .paygo-payment-container {
+          max-width: 500px;
+          margin: 0 auto;
+          padding: 20px;
+          border: 1px solid #ddd;
+          border-radius: 8px;
+          background: white;
+        }
 
-        {/* Aviso se PayGO não está instalado */}
-        {!payGOStatus?.installed && (
-          <Alert variant="destructive">
-            <AlertDescription>
-              PayGO não está instalado no dispositivo. 
-              Instale o aplicativo PayGO para processar pagamentos.
-            </AlertDescription>
-          </Alert>
-        )}
-      </CardContent>
-    </Card>
+        .payment-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 20px;
+        }
+
+        .status-indicators {
+          display: flex;
+          gap: 10px;
+        }
+
+        .status {
+          padding: 4px 8px;
+          border-radius: 4px;
+          font-size: 12px;
+        }
+
+        .status.success {
+          background: #d4edda;
+          color: #155724;
+        }
+
+        .status.error {
+          background: #f8d7da;
+          color: #721c24;
+        }
+
+        .payment-info {
+          margin-bottom: 20px;
+        }
+
+        .amount-display {
+          text-align: center;
+          margin-bottom: 15px;
+        }
+
+        .currency {
+          font-size: 18px;
+          color: #666;
+        }
+
+        .amount {
+          font-size: 32px;
+          font-weight: bold;
+          color: #333;
+          margin-left: 5px;
+        }
+
+        .terminal-info {
+          background: #f8f9fa;
+          padding: 10px;
+          border-radius: 4px;
+        }
+
+        .terminal-info p {
+          margin: 5px 0;
+          font-size: 14px;
+        }
+
+        .payment-actions {
+          display: flex;
+          gap: 10px;
+          margin-bottom: 20px;
+        }
+
+        .btn {
+          padding: 12px 20px;
+          border: none;
+          border-radius: 4px;
+          cursor: pointer;
+          font-size: 16px;
+          transition: all 0.3s;
+        }
+
+        .btn:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+
+        .btn-primary {
+          background: #007bff;
+          color: white;
+          flex: 1;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+          background: #0056b3;
+        }
+
+        .btn-secondary {
+          background: #6c757d;
+          color: white;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+          background: #545b62;
+        }
+
+        .btn-sm {
+          padding: 8px 12px;
+          font-size: 14px;
+        }
+
+        .diagnostic-panel {
+          border-top: 1px solid #ddd;
+          padding-top: 20px;
+          margin-top: 20px;
+        }
+
+        .diagnostic-actions {
+          display: flex;
+          gap: 8px;
+          margin-bottom: 15px;
+          flex-wrap: wrap;
+        }
+
+        .logs-container {
+          margin-bottom: 15px;
+        }
+
+        .logs {
+          max-height: 200px;
+          overflow-y: auto;
+          background: #f8f9fa;
+          border: 1px solid #ddd;
+          border-radius: 4px;
+          padding: 10px;
+        }
+
+        .log-entry {
+          font-family: monospace;
+          font-size: 12px;
+          margin-bottom: 5px;
+          color: #333;
+        }
+
+        .status-details {
+          background: #f8f9fa;
+          border: 1px solid #ddd;
+          border-radius: 4px;
+          padding: 10px;
+        }
+
+        .status-details pre {
+          font-size: 12px;
+          margin: 0;
+          white-space: pre-wrap;
+        }
+
+        .error-message {
+          background: #f8d7da;
+          border: 1px solid #f5c6cb;
+          border-radius: 4px;
+          padding: 15px;
+          margin-top: 20px;
+        }
+
+        .error-message h4 {
+          color: #721c24;
+          margin: 0 0 10px 0;
+        }
+
+        .error-message p {
+          color: #721c24;
+          margin: 0;
+        }
+      `}</style>
+    </div>
   );
 }; 
